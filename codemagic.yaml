@@ -1,0 +1,43 @@
+workflows:
+  coda-ios-unsigned:
+    name: Coda iOS Unsigned IPA
+    max_build_duration: 120
+    instance_type: mac_mini_m2
+    environment:
+      xcode: latest
+      vars:
+        XCODE_WORKSPACE: "ios/CodaIOS.xcworkspace"
+        XCODE_SCHEME: "CodaIOS"
+    scripts:
+      - name: Show toolchain
+        script: |
+          xcodebuild -version
+          swift --version
+      - name: Build iOS without code signing
+        script: |
+          xcodebuild \
+            -workspace "$CM_BUILD_DIR/$XCODE_WORKSPACE" \
+            -scheme "$XCODE_SCHEME" \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath "$CM_BUILD_DIR/build/DerivedData" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            build 2>&1 | tee "$CM_BUILD_DIR/build/xcodebuild.log"
+      - name: Package unsigned IPA
+        script: |
+          set -e
+          APP_PATH="$CM_BUILD_DIR/build/DerivedData/Build/Products/Release-iphoneos/CodaIOS.app"
+          if [ ! -d "$APP_PATH" ]; then
+            echo "ERROR: CodaIOS.app not found"
+            find "$CM_BUILD_DIR/build/DerivedData/Build/Products" -maxdepth 4 -print
+            exit 1
+          fi
+          mkdir -p "$CM_BUILD_DIR/build/ipa/Payload"
+          cp -R "$APP_PATH" "$CM_BUILD_DIR/build/ipa/Payload/"
+          cd "$CM_BUILD_DIR/build/ipa"
+          /usr/bin/zip -qry Coda-unsigned.ipa Payload
+          ls -lh Coda-unsigned.ipa
+    artifacts:
+      - build/ipa/*.ipa
+      - build/xcodebuild.log
