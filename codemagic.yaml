@@ -19,6 +19,7 @@ workflows:
       - name: Build iOS without code signing
         script: |
           set -o pipefail
+          mkdir -p "$CM_BUILD_DIR/build"
           xcodebuild \
             -workspace "$CM_BUILD_DIR/$XCODE_WORKSPACE" \
             -scheme "$XCODE_SCHEME" \
@@ -39,10 +40,16 @@ workflows:
           log, sha = sys.argv[1], sys.argv[2]
           try:
               lines = open(log, errors="replace").read().splitlines()
-          except Exception:
-              lines = []
-          errs = [l.strip() for l in lines if ("error:" in l or "FAILED" in l) and "0 error" not in l]
-          report = "CI compile failure (auto-diagnostic)\nSHA: " + sha + "\n\n" + "\n".join(errs[:80])
+          except Exception as e:
+              lines = ["(log read failed: " + repr(e) + ")"]
+          keys = ("error:", "FAILED", "fatal error", "cannot find", "undefined", "no such", "ld:", "does not exist", "missing required", "not found")
+          errs = [l.strip() for l in lines if any(k in l.lower() for k in keys) and "0 error" not in l]
+          if not errs:
+              errs = ["(no keyword match; showing last 120 lines)"]
+          tail = lines[-120:]
+          report = ("CI compile failure (auto-diagnostic v2)\nSHA: " + sha +
+                    "\nTOTAL LINES: " + str(len(lines)) + "\n\n=== KEY ERRORS ===\n" +
+                    "\n".join(errs[:60]) + "\n\n=== LAST 120 LINES ===\n" + "\n".join(tail))
           body = json.dumps({"body": report[:60000]}).encode("utf-8")
           url = "https://api.github.com/repos/sijinzzz/Coda/commits/" + sha + "/comments"
           token = os.environ["GH_P1"] + os.environ["GH_P2"] + os.environ["GH_P3"]
