@@ -89,8 +89,7 @@ final class LocalLibraryStore: ObservableObject {
     }
 
     private func save() {
-        var snapshot: [LocalTrackRecord]
-        queue.sync { snapshot = records }
+        let snapshot: [LocalTrackRecord] = queue.sync { records }
         do {
             try FileManager.default.createDirectory(at: LocalLibraryPaths.indexFile.deletingLastPathComponent(),
                                                     withIntermediateDirectories: true)
