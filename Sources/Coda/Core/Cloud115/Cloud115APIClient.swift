@@ -69,6 +69,14 @@ final class Cloud115APIClient: @unchecked Sendable {
 
     // MARK: - 通用请求
 
+    /// 115 接口统一响应包裹：state/code/data/error。
+    private struct Envelope<T: Decodable>: Decodable {
+        let state: Bool?
+        let code: Int?
+        let data: T?
+        let error: String?
+    }
+
     private func request<T: Decodable>(_ path: String, query: [String: String] = [:], token: String, method: String = "GET") async throws -> T {
         var comps = URLComponents(url: base.appendingPathComponent(path), resolvingAgainstBaseURL: false)!
         if !query.isEmpty {
@@ -88,7 +96,6 @@ final class Cloud115APIClient: @unchecked Sendable {
         guard let http = resp as? HTTPURLResponse else { throw Cloud115Error.invalidResponse }
         if http.statusCode == 401 { throw Cloud115Error.unauthorized }
 
-        struct Envelope<T: Decodable>: Decodable { let state: Bool?; let code: Int?; let data: T?; let error: String? }
         let decoder = JSONDecoder()
         if let env = try? decoder.decode(Envelope<T>.self, from: data) {
             if env.error != nil { throw Cloud115Error.invalidResponse }
