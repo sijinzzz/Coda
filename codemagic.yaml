@@ -4,7 +4,7 @@ workflows:
     max_build_duration: 120
     instance_type: mac_mini_m2
     environment:
-      xcode: latest
+      xcode: 26.3
       vars:
         XCODE_WORKSPACE: "ios/CodaIOS.xcworkspace"
         XCODE_SCHEME: "CodaIOS"
@@ -23,6 +23,8 @@ workflows:
             -derivedDataPath "$CM_BUILD_DIR/build/DerivedData" \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
+            MARKETING_VERSION="1.0.0" \
+            CURRENT_PROJECT_VERSION="1" \
             build 2>&1 | tee "$CM_BUILD_DIR/build/xcodebuild.log"
       - name: Package unsigned IPA
         script: |
