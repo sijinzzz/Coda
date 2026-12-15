@@ -9,10 +9,10 @@ import Foundation
 // 把两个新平台注册进 PlatformRegistry，UI 自动感知。
 
 @MainActor
-enum ExtensionRegistry {
+public enum ExtensionRegistry {
     private static var registered = false
 
-    static func registerAll() {
+    public static func registerAll() {
         guard !registered else { return }
         registered = true
 
