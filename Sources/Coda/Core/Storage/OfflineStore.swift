@@ -265,6 +265,29 @@ actor OfflineStore {
         try db.save(record)
     }
 
+    /// Records a tag rewrite: after DownloadTagWriter changes a
+    /// downloaded file's bytes, the index must agree with the new
+    /// size and modification date, or the next lazy check treats the
+    /// file as damaged and deletes it. Only the size and the verified
+    /// date change: the identity (including its MD5) stays exactly as
+    /// it was, so the record key, the file name and the download's
+    /// identity do not move. Checksum-pinned records are refused.
+    func updateDescriptorAfterTagging(id: String, byteCount: Int64, modificationDate: Date?) throws {
+        let db = try preparedDatabase()
+        guard let record = try db.record(id: id), record.state == .complete else { throw OfflineAudioError.unavailable }
+        guard record.descriptor.identity.contentMD5.isEmpty else { throw OfflineAudioError.checksumMismatch }
+        guard byteCount > 0, byteCount <= 2_000_000_000 else { throw OfflineAudioError.invalidResource }
+        var updated = OfflineAudioRecord(descriptor: OfflineAudioDescriptor(identity: record.descriptor.identity,
+                                                                            byteCount: byteCount,
+                                                                            duration: record.descriptor.duration))
+        updated.state = record.state
+        updated.retainedBy = record.retainedBy
+        updated.lastPlayed = record.lastPlayed
+        updated.verifiedModificationDate = modificationDate
+        updated.fileName = record.fileName
+        try db.save(updated)
+    }
+
     /// Dropping the last owner deletes the file: nothing keeps audio that no
     /// download refers to any more.
     func removeRetention(id: String, owner: String) throws {
@@ -520,3 +543,4 @@ actor OfflineStore {
         #endif
     }
 }
+

@@ -17,6 +17,7 @@ struct DownloadedMusicView: View {
     @State private var confirmRemoval = false
     @State private var pendingRemoval: Set<Int> = []
     @State private var isRemoving = false
+    @State private var isRetagging = false
 
     init(collectionID: String? = nil) {
         self.collectionID = collectionID
@@ -100,6 +101,18 @@ struct DownloadedMusicView: View {
                     .accessibilityIdentifier("select-downloads")
                 }
             }
+            if !isSelecting {
+                ToolbarItem(placement: .primaryAction) {
+                    Menu {
+                        Button("为已下载歌曲补写标签") { startRetag() }
+                            .disabled(isRetagging || tracks.isEmpty)
+                    } label: {
+                        Image(systemName: "ellipsis.circle")
+                    }
+                    .disabled(isRetagging || tracks.isEmpty)
+                    .accessibilityLabel("更多下载操作")
+                }
+            }
         }
         .onChange(of: displayed.map(\.id)) { ids in
             selectedIDs.formIntersection(ids)
@@ -156,6 +169,16 @@ struct DownloadedMusicView: View {
             selectedIDs.subtract(ids)
             pendingRemoval = []
             if !succeeded { ToastCenter.shared.show(String(localized: "部分下载未能移除，请重试")) }
+        }
+    }
+
+    private func startRetag() {
+        guard !isRetagging else { return }
+        isRetagging = true
+        Task {
+            let result = await downloads.retagDownloads()
+            isRetagging = false
+            ToastCenter.shared.show(String(localized: "补写标签完成：已写 \(result.tagged) 首，跳过 \(result.skipped) 首，失败 \(result.failed) 首"))
         }
     }
 
@@ -605,3 +628,4 @@ struct DownloadCollectionButton: View {
         }
     }
 }
+

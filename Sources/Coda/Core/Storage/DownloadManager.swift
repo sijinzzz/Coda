@@ -1081,7 +1081,51 @@ final class DownloadManager: ObservableObject {
                 catalog.jobs[i].metadataPending = !available
                 publish(); try? await persist()
             }
+            // The file is finished and its cover + lyrics are now on
+            // disk: embed them so other players see them too. Only
+            // finished jobs are tagged; a job still downloading here
+            // (from prepare) is left alone. A tagging failure never
+            // fails the download.
+            if available, let i = index(job.id), catalog.jobs[i].status == .complete {
+                await tagDownload(catalog.jobs[i])
+            }
         })
+    }
+
+    /// Writes Coda's own tags into a finished download (title, artist,
+    /// album, cover art, lyrics). Returns what happened; every failure
+    /// is only logged, and the song keeps playing untagged.
+    @discardableResult
+    private func tagDownload(_ job: DownloadJob) async -> DownloadTagWriter.Outcome {
+        guard let assetID = job.assetID ?? job.descriptor?.identity.id else { return .skipped(reason: "没有下载记录 ID") }
+        let outcome = await DownloadTagWriter.tag(track: job.track, assetID: assetID, store: store, metadata: metadata, scope: scope)
+        switch outcome {
+        case .tagged(let format):
+            RunLog.info(.download, "已给 \(PlaybackDiagnostics.name(job.track)) 写入标签（\(format)），其他播放器也能看到封面和歌词")
+        case .skipped(let reason):
+            RunLog.info(.download, "跳过写标签 \(PlaybackDiagnostics.name(job.track))：\(reason)")
+        case .failed(let error):
+            RunLog.error(.download, "写标签失败 \(PlaybackDiagnostics.name(job.track))：\(RunLog.describe(error))")
+        }
+        return outcome
+    }
+
+    /// Rewrites tags into every finished download, one song at a time.
+    /// Used by the "为已下载歌曲补写标签" button for songs that were
+    /// downloaded before tagging existed. Display data still missing
+    /// is fetched first; already-kept data is not fetched again.
+    func retagDownloads() async -> (tagged: Int, skipped: Int, failed: Int) {
+        var tagged = 0, skipped = 0, failed = 0
+        for job in catalog.jobs where job.status == .complete && !job.owners.isEmpty {
+            await metadataFetcher(job.track, scope)
+            switch await tagDownload(job) {
+            case .tagged: tagged += 1
+            case .skipped: skipped += 1
+            case .failed: failed += 1
+            }
+        }
+        RunLog.info(.download, "补写标签完成：已写 \(tagged) 首，跳过 \(skipped) 首，失败 \(failed) 首")
+        return (tagged, skipped, failed)
     }
 
     private func reconcileCompletedAssets() async {
@@ -1298,3 +1342,4 @@ public enum OfflineDownloadEvents {
         Task { await DownloadManager.shared.start() }
     }
 }
+
