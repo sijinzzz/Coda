@@ -146,7 +146,7 @@ enum DownloadTagWriter {
             .appendingPathComponent(".\(UUID().uuidString).tagtmp")
         do {
             try data.write(to: tempURL, options: .atomic)
-            try FileManager.default.replaceItem(at: url, withItemAt: tempURL)
+            try FileManager.default.replaceItem(at: url, withItemAt: tempURL, backupItemName: nil, resultingItemURL: nil)
         } catch {
             try? FileManager.default.removeItem(at: tempURL)
             throw error
@@ -195,7 +195,7 @@ enum DownloadTagWriter {
             }
         }
         do {
-            try FileManager.default.replaceItem(at: url, withItemAt: tempURL)
+            try FileManager.default.replaceItem(at: url, withItemAt: tempURL, backupItemName: nil, resultingItemURL: nil)
         } catch {
             try? FileManager.default.removeItem(at: tempURL)
             throw error
